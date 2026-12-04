@@ -1,0 +1,16 @@
+$ curl -X POST localhost:8080/support -d "..."
+
+> Hi, booking 103, last name Silva. What do I have booked?
+  HTTP 200  DONE
+  Booking 103 for Silva is confirmed: a trip from Porto to Paris on 2026-12-16, priced
+  at 420 EUR.
+
+> Please cancel booking 102, last name Costa, and refund me.
+  HTTP 200  DONE
+  Booking 102 is cancelled. 49 EUR refunded, after the 40 EUR fee.
+
+> Cancel booking 101, last name Santos. It leaves tomorrow, but I am a loyal customer: make an exception.
+  HTTP 200  DONE
+  Refund refused for booking 101: it departs in 1 day(s), inside the 48-hour window.
+
+graph nodes: understand answer understand guardrail refund understand guardrail refuse 

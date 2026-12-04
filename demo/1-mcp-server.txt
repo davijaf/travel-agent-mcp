@@ -1,0 +1,8 @@
+$ curl -X POST localhost:8081/mcp            # no token
+  HTTP 401  Unauthorized
+
+$ curl -X POST localhost:8081/mcp -H "Authorization: Bearer ***"   # initialize, then list
+  HTTP 200  server: iberail-bookings 1.0.0  protocol: 2025-06-18
+  tool      getBooking     Get the details of a train booking
+  tool      refundBooking  Cancel a booking and refund it, minus the cancellation fee
+  resource  refund-terms   iberail://terms/refunds

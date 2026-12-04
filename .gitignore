@@ -1,0 +1,26 @@
+# Build output
+target/
+
+# Logs and run artifacts
+*.log
+logs/
+
+# Secrets and local environment (keys come from the environment)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+application-local.properties
+application-secret*.properties
+
+# Demo videos and screen captures, local only
+*.mp4
+*.mov
+
+# IDE and OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
