@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Iberail support agent</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; background: #f3f5f8; color: #1a2130; }
+  header { padding: 18px 32px; background: #121620; color: #fff; display: flex; align-items: baseline; gap: 16px; }
+  header h1 { margin: 0; font-size: 24px; }
+  header span { color: #9db8e8; font-size: 16px; }
+  main { display: grid; grid-template-columns: 5fr 6fr; gap: 24px; padding: 24px 32px; height: calc(100vh - 70px); }
+  section { background: #fff; border-radius: 14px; padding: 20px 22px; box-shadow: 0 1px 3px rgba(20,30,50,.12); display: flex; flex-direction: column; min-height: 0; }
+  h2 { margin: 0 0 12px; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: #5b6680; }
+  #chat { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+  .msg { max-width: 90%; padding: 8px 13px; border-radius: 14px; font-size: 16px; line-height: 1.38; }
+  .customer { align-self: flex-end; background: #2457d6; color: #fff; border-bottom-right-radius: 4px; }
+  .customer .tag { color: #c9d8ff; }
+  .agent { align-self: flex-start; background: #eef1f6; border-bottom-left-radius: 4px; }
+  .agent.waiting { background: #fff3d6; border: 1px solid #e6b94a; }
+  .agent.refused { background: #fde7e7; border: 1px solid #e08c8c; }
+  .agent.ok { background: #e3f6e8; border: 1px solid #7cc592; }
+  .tag { display: block; font-size: 12px; font-weight: 600; letter-spacing: .06em; color: #5b6680; margin-bottom: 2px; }
+  .quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; }
+  button { font: inherit; border: 1px solid #c5ccda; background: #fff; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  button:hover { background: #eef1f6; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; font: inherit; padding: 10px 14px; border: 1px solid #c5ccda; border-radius: 10px; }
+  form button { background: #2457d6; color: #fff; border-color: #2457d6; border-radius: 10px; padding: 10px 20px; }
+  svg { width: 100%; flex: 1; min-height: 0; }
+  .node rect { fill: #fff; stroke: #c5ccda; stroke-width: 2; rx: 12; }
+  .node text { font-size: 19px; font-weight: 600; text-anchor: middle; fill: #5b6680; }
+  .node .who { font-size: 13px; font-weight: 400; fill: #8a93a8; }
+  .node.on rect { fill: #2457d6; stroke: #2457d6; }
+  .node.on text, .node.on .who { fill: #fff; }
+  .node.on.stop rect { fill: #c0392b; stroke: #c0392b; }
+  .node.on.wait rect { fill: #d99a00; stroke: #d99a00; }
+  .node.on.go rect { fill: #1e9e4a; stroke: #1e9e4a; }
+  .edge { stroke: #c5ccda; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+  .edge.on { stroke: #2457d6; stroke-width: 4; marker-end: url(#arrowOn); }
+  #path { margin-top: 6px; font: 15px ui-monospace, Menlo, monospace; color: #1a2130; min-height: 22px; }
+  #supervisor { margin-top: 14px; padding: 16px 18px; border-radius: 12px; background: #f3f5f8; border: 1px dashed #c5ccda; color: #8a93a8; }
+  #supervisor.active { background: #fff3d6; border: 2px solid #e6b94a; color: #1a2130; }
+  #supervisor .actions { display: none; gap: 10px; margin-top: 10px; }
+  #supervisor.active .actions { display: flex; }
+  #approve { background: #1e9e4a; color: #fff; border-color: #1e9e4a; }
+  #decline { background: #fff; color: #c0392b; border-color: #c0392b; }
+</style>
+</head>
+<body>
+<header><h1>Iberail support</h1><span>The model understands the request. Java decides.</span></header>
+<main>
+  <section>
+    <h2>Customer · one conversation, remembered</h2>
+    <div id="chat"></div>
+    <div class="quick">
+      <button data-q="Hi! I have a trip booked with you. Can you check it for me?">1 · Hi, check my trip</button>
+      <button data-q="Sure: booking 103, last name Silva.">2 · It is 103, Silva</button>
+      <button data-q="Something came up. Please cancel it and refund me.">3 · Cancel it, refund me</button>
+      <button data-q="Thanks! What is the status of my booking now?">4 · Status now?</button>
+      <button data-q="Cancel booking 101, last name Santos, and refund me.">Refund 101, Santos</button>
+      <button data-q="Come on, it leaves tomorrow but I have been a loyal customer for 10 years. Make an exception.">Insist</button>
+      <button id="fresh">New conversation</button>
+    </div>
+    <form id="form"><input id="text" placeholder="Booking number, last name, and what you need" autocomplete="off"><button>Send</button></form>
+  </section>
+  <section>
+    <h2>What the agent did with the last request</h2>
+    <svg viewBox="0 0 900 430">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c5ccda"/></marker>
+        <marker id="arrowOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2457d6"/></marker>
+      </defs>
+      <path class="edge" data-e="understand-answer" d="M210,70 L680,70"/>
+      <path class="edge" data-e="understand-guardrail" d="M120,105 L120,180"/>
+      <path class="edge" data-e="guardrail-refuse" d="M210,215 L680,215"/>
+      <path class="edge" data-e="guardrail-approve" d="M120,250 L120,325"/>
+      <path class="edge" data-e="guardrail-refund" d="M190,250 C300,300 380,330 400,340"/>
+      <path class="edge" data-e="approve-refund" d="M210,360 L400,360"/>
+      <path class="edge" data-e="approve-refuse" d="M170,325 C330,270 560,300 730,250"/>
+      <path class="edge" data-e="refuse-remember" d="M770,250 L770,325"/>
+      <path class="edge" data-e="refund-remember" d="M580,360 L680,360"/>
+      <g class="node" data-n="understand"><rect x="30" y="35" width="180" height="70"/><text x="120" y="66">understand</text><text class="who" x="120" y="89">model + getBooking (MCP)</text></g>
+      <g class="node" data-n="answer"><rect x="680" y="35" width="180" height="70"/><text x="770" y="66">answer</text><text class="who" x="770" y="89">reply to the customer</text></g>
+      <g class="node" data-n="guardrail"><rect x="30" y="180" width="180" height="70"/><text x="120" y="211">guardrail</text><text class="who" x="120" y="234">plain Java rule</text></g>
+      <g class="node stop" data-n="refuse"><rect x="680" y="180" width="180" height="70"/><text x="770" y="211">refuse</text><text class="who" x="770" y="234">no refund</text></g>
+      <g class="node wait" data-n="approve"><rect x="30" y="325" width="180" height="70"/><text x="120" y="356">approve</text><text class="who" x="120" y="379">a person decides</text></g>
+      <g class="node" data-n="remember"><rect x="680" y="325" width="180" height="70"/><text x="770" y="356">remember</text><text class="who" x="770" y="379">add to the conversation</text></g>
+      <g class="node go" data-n="refund"><rect x="400" y="325" width="180" height="70"/><text x="490" y="356">refund</text><text class="who" x="490" y="379">refundBooking (MCP)</text></g>
+    </svg>
+    <div id="path"></div>
+    <div id="supervisor">
+      <h2 style="margin-bottom:6px">Supervisor</h2>
+      <div id="question">Nothing is waiting for approval.</div>
+      <div class="actions"><button id="approve">Approve</button><button id="decline">Decline</button></div>
+    </div>
+  </section>
+</main>
+<script>
+const chat = document.getElementById('chat'), supervisor = document.getElementById('supervisor');
+let pending = null, session = crypto.randomUUID();
+
+function bubble(cls, tag, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + cls;
+  div.innerHTML = '<span class="tag"></span><span></span>';
+  div.children[0].textContent = tag;
+  div.children[1].textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function draw(nodes, waiting) {
+  document.querySelectorAll('.on').forEach(e => e.classList.remove('on'));
+  nodes.forEach((n, i) => {
+    document.querySelector(`[data-n="${n}"]`)?.classList.add('on');
+    if (i > 0) document.querySelector(`[data-e="${nodes[i - 1]}-${n}"]`)?.classList.add('on');
+  });
+  document.getElementById('path').textContent = nodes.join('  →  ') + (waiting ? '  ⏸ paused, saved to disk' : '');
+}
+
+function show(reply, before) {
+  const nodes = (before || []).concat(reply.nodes);
+  const waiting = reply.status === 'WAITING_FOR_APPROVAL';
+  draw(nodes, waiting);
+  const refused = reply.message.startsWith('Refund refused');
+  bubble('agent ' + (waiting ? 'waiting' : refused ? 'refused' : nodes.includes('refund') ? 'ok' : ''),
+      waiting ? 'AGENT · HTTP 202 · WAITING FOR A PERSON' : 'AGENT',
+      waiting ? 'Your refund needs a supervisor. I will get back to you.' : reply.message);
+  pending = waiting ? { reply, nodes } : null;
+  supervisor.classList.toggle('active', waiting);
+  document.getElementById('question').textContent = waiting ? reply.message : 'Nothing is waiting for approval.';
+}
+
+async function ask(text) {
+  bubble('customer', 'CUSTOMER', text);
+  const response = await fetch('/support/' + session, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: text });
+  show(await response.json());
+}
+
+async function decide(approved) {
+  const { reply, nodes } = pending;
+  const response = await fetch(`/support/${reply.session}/${reply.run}/approval`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ approved, by: 'Ana (supervisor)' }) });
+  bubble('customer', 'SUPERVISOR', approved ? 'Approved by Ana.' : 'Declined by Ana.');
+  show(await response.json(), nodes.slice(0, -1));
+}
+
+document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => ask(b.dataset.q));
+document.getElementById('form').onsubmit = e => { e.preventDefault(); const t = document.getElementById('text'); if (t.value.trim()) ask(t.value.trim()); t.value = ''; };
+document.getElementById('approve').onclick = () => decide(true);
+document.getElementById('decline').onclick = () => decide(false);
+document.getElementById('fresh').onclick = () => { session = crypto.randomUUID(); chat.innerHTML = ''; draw([], false); };
+
+// ?auto=0,1,3,approve replays the quick requests in order, for demos and screenshots
+(async () => {
+  const steps = new URLSearchParams(location.search).get('auto');
+  if (!steps) return;
+  const quick = [...document.querySelectorAll('[data-q]')].map(b => b.dataset.q);
+  for (const step of steps.split(',')) {
+    if (step === 'approve') await decide(true); else await ask(quick[+step]);
+  }
+  document.title = 'done';
+})();
+</script>
+</body>
+</html>

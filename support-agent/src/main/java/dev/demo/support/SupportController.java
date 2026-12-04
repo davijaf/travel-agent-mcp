@@ -1,5 +1,7 @@
 package dev.demo.support;
 
+import java.util.List;
+
 import dev.demo.support.SupportAgentConfig.Approval;
 
 import org.springframework.ai.agent.Agent;
@@ -17,16 +19,20 @@ class SupportController {
 
 	private final Agent<String, String> agent;
 
-	SupportController(Agent<String, String> agent) {
+	private final Trail trail;
+
+	SupportController(Agent<String, String> agent, Trail trail) {
 		this.agent = agent;
+		this.trail = trail;
 	}
 
-	record Reply(String status, String message, String session, String run) {
+	record Reply(String status, String message, String session, String run, List<String> nodes) {
 	}
 
-	@PostMapping("/support")
-	ResponseEntity<Reply> ask(@RequestBody String message) {
-		RunIdentification runId = RunIdentification.random();
+	// One session per conversation: the agent remembers what was said before
+	@PostMapping("/support/{session}")
+	ResponseEntity<Reply> ask(@PathVariable String session, @RequestBody String message) {
+		RunIdentification runId = RunIdentification.forSession(session);
 		try {
 			return done(agent.result(message, runId).output(), runId);
 		}
@@ -34,7 +40,7 @@ class SupportController {
 			// 202: accepted, waiting for a person. The run is on disk, not in memory.
 			return ResponseEntity.status(HttpStatus.ACCEPTED)
 				.body(new Reply("WAITING_FOR_APPROVAL", paused.getPayload().toString(), runId.sessionId(),
-						runId.runId()));
+						runId.runId(), trail.take(runId)));
 		}
 	}
 
@@ -46,7 +52,7 @@ class SupportController {
 	}
 
 	private ResponseEntity<Reply> done(String answer, RunIdentification runId) {
-		return ResponseEntity.ok(new Reply("DONE", answer, runId.sessionId(), runId.runId()));
+		return ResponseEntity.ok(new Reply("DONE", answer, runId.sessionId(), runId.runId(), trail.take(runId)));
 	}
 
 }

@@ -38,7 +38,7 @@ class RefundPolicyTests {
 	}
 
 	private Booking booking(LocalDate date, int price, String status) {
-		return new Booking("1", "Test", "Porto", "Paris", date, price, status);
+		return new Booking("1", "Test", "Porto", "Paris", date, price, status, 0);
 	}
 
 }

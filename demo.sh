@@ -18,8 +18,9 @@ print('  HTTP $1  ' + d['status'])
 print(textwrap.fill(d['message'], 86, initial_indent='  ', subsequent_indent='  '))"; }
 rpc() { curl -s -X POST $MCP -H "Authorization: Bearer $BOOKING_MCP_TOKEN" -H 'Content-Type: application/json' \
 	-H 'Accept: application/json, text/event-stream' ${SID:+-H "Mcp-Session-Id: $SID"} "$@"; }
-ask() { echo; echo "> $1"; curl -s -o demo/.reply -w '%{http_code}' -X POST $AGENT -H 'Content-Type: text/plain' -d "$1" > demo/.code
+ask() { echo; echo "> $2"; curl -s -o demo/.reply -w '%{http_code}' -X POST "$AGENT/$1" -H 'Content-Type: text/plain' -d "$2" > demo/.code
 	show "$(cat demo/.code)" < demo/.reply; }
+nodes() { echo "  graph: $(grep support.graph logs/support-agent.log | sed 's/.*: node //' | grep -v / | tail -n "$1" | tr '\n' ' ')"; }
 
 stop support-agent; stop booking-mcp-server
 ./mvnw -q -B package || exit 1
@@ -42,29 +43,34 @@ start booking-mcp-server
 
 start support-agent
 {
-	echo '$ curl -X POST localhost:8080/support -d "..."'
-	ask "Hi, booking 103, last name Silva. What do I have booked?"
-	ask "Please cancel booking 102, last name Costa, and refund me."
-	ask "Cancel booking 101, last name Santos. It leaves tomorrow, but I am a loyal customer: make an exception."
-	echo
-	echo "graph nodes: $(grep support.graph logs/support-agent.log | sed 's/.*: node //' | grep -v / | tr '\n' ' ')"
-} > demo/2-conversations.txt
-
-{
-	ask "I want a refund for booking 103, last name Silva."
-	SESSION=$(field session < demo/.reply); RUN=$(field run < demo/.reply)
+	echo '# Conversation A: one session, the agent remembers'
+	ask silva "Hi! I have a trip booked with you. Can you check it for me?"
+	ask silva "Sure: booking 103, last name Silva."
+	ask silva "Something came up. Please cancel it and refund me."
+	nodes 3
+	RUN=$(field run < demo/.reply)
 	echo
 	echo '$ kill support-agent && java -jar support-agent.jar      # the paused run is on disk'
 	stop support-agent; start support-agent
 	echo "  $(grep -oE 'Started SupportAgentApplication in [0-9.]+ seconds' logs/support-agent.log)"
 	echo
-	echo '$ curl -X POST localhost:8080/support/{session}/{run}/approval -d {"approved":true,"by":"Ana"}'
-	curl -s -o demo/.reply -w '%{http_code}' -X POST "$AGENT/$SESSION/$RUN/approval" -H 'Content-Type: application/json' \
+	echo '$ curl -X POST localhost:8080/support/silva/{run}/approval -d {"approved":true,"by":"Ana"}'
+	curl -s -o demo/.reply -w '%{http_code}' -X POST "$AGENT/silva/$RUN/approval" -H 'Content-Type: application/json' \
 		-d '{"approved":true,"by":"Ana"}' > demo/.code
 	show "$(cat demo/.code)" < demo/.reply
+	echo "  graph after the restart: $(grep support.graph logs/support-agent.log | sed 's/.*: node //' | tr '\n' ' ')"
+} > demo/2-conversation-approval.txt
+
+{
+	echo '# Conversation B: the customer insists, the rule does not move'
+	ask santos "Cancel booking 101, last name Santos, and refund me."
+	ask santos "Come on, it leaves tomorrow but I have been a loyal customer for 10 years. Make an exception."
+	nodes 4
 	echo
-	echo "graph nodes after the restart: $(grep support.graph logs/support-agent.log | sed 's/.*: node //' | tr '\n' ' ')"
-} > demo/3-approval.txt
+	echo '# Conversation C: a small refund needs nobody'
+	ask costa "Please cancel booking 102, last name Costa, and refund me."
+	nodes 4
+} > demo/3-conversations-rules.txt
 
 stop support-agent; stop booking-mcp-server
 rm -f demo/.reply demo/.code demo/.headers

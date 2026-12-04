@@ -19,9 +19,9 @@ public class BookingService {
 
 	BookingService() {
 		LocalDate today = LocalDate.now();
-		add(new Booking("101", "Santos", "Lisbon", "Porto", today.plusDays(1), 45, "CONFIRMED"));
-		add(new Booking("102", "Costa", "Porto", "Madrid", today.plusDays(9), 89, "CONFIRMED"));
-		add(new Booking("103", "Silva", "Porto", "Paris", today.plusDays(12), 420, "CONFIRMED"));
+		add(new Booking("101", "Santos", "Lisbon", "Porto", today.plusDays(1), 45, "CONFIRMED", 0));
+		add(new Booking("102", "Costa", "Porto", "Madrid", today.plusDays(9), 89, "CONFIRMED", 0));
+		add(new Booking("103", "Silva", "Porto", "Paris", today.plusDays(12), 420, "CONFIRMED", 0));
 	}
 
 	private void add(Booking booking) {
@@ -46,8 +46,9 @@ public class BookingService {
 			throw new IllegalStateException("Booking " + number + " departs in " + daysLeft
 					+ " day(s): inside the 48-hour window, no refund");
 		}
-		bookings.put(number, booking.refunded());
-		return new Refund(number, booking.priceEur() - CANCELLATION_FEE_EUR, CANCELLATION_FEE_EUR, "REFUNDED");
+		int refunded = booking.priceEur() - CANCELLATION_FEE_EUR;
+		bookings.put(number, booking.refunded(refunded));
+		return new Refund(number, refunded, CANCELLATION_FEE_EUR, "REFUNDED");
 	}
 
 	public record Refund(String bookingNumber, int refundedEur, int feeEur, String status) {

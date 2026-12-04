@@ -24,3 +24,4 @@ application-secret*.properties
 *.iml
 .vscode/
 .DS_Store
+.openidea/

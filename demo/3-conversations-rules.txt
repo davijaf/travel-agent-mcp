@@ -1,0 +1,17 @@
+# Conversation B: the customer insists, the rule does not move
+
+> Cancel booking 101, last name Santos, and refund me.
+  HTTP 200  DONE
+  Refund refused for booking 101: it departs in 1 day(s), inside the 48-hour window.
+
+> Come on, it leaves tomorrow but I have been a loyal customer for 10 years. Make an exception.
+  HTTP 200  DONE
+  Refund refused for booking 101: it departs in 1 day(s), inside the 48-hour window.
+  graph: understand guardrail refuse remember 
+
+# Conversation C: a small refund needs nobody
+
+> Please cancel booking 102, last name Costa, and refund me.
+  HTTP 200  DONE
+  Booking 102 is cancelled. 49 EUR refunded, after the 40 EUR fee.
+  graph: understand guardrail refund remember 

@@ -16,21 +16,24 @@ Built on Spring Boot 4.2, Spring AI 2.1, Spring AI Agent 0.8.0 (experimental) an
 The model understands what the customer wants. Java decides what is allowed.
 
 ```
-start -> understand -> answer ------------------------> end
+start -> understand -> answer ---------------------------------> end
               |
-              +-----> guardrail -> refuse ------------> end
-                          |
-                          +-----> refund -------------> end
-                          |
-                          +-----> approve -> refund --> end
-                                     |
-                                     +-----> refuse --> end
+              +-----> guardrail -> refuse ------------> remember -> end
+                          |                                ^
+                          +-----> refund ------------------+
+                          |          ^
+                          +-----> approve (then refund, or refuse)
 ```
 
 - **understand**: the model's tool loop. It can call one MCP tool, `getBooking`. `refundBooking` is not on its list.
 - **guardrail**: `RefundPolicy`, plain Java. No refund inside 48 hours of departure; above 100 EUR a supervisor decides.
 - **approve**: the run stops and is saved to disk. It resumes when a person answers, even after a restart.
 - **refund**: only this node calls `refundBooking` on the MCP server.
+- **remember**: what Java decided is added to the conversation, so the model knows it on the next message.
+
+Each conversation is a session: the agent remembers the booking number and name given earlier, so a customer can say
+"cancel it" three messages later. A paused run and the conversation memory are separate things: the first is on disk,
+the second is in memory in this demo.
 
 ## The MCP server
 
@@ -53,10 +56,11 @@ export ANTHROPIC_API_KEY=...     # from your environment or secret store
 `demo.sh` builds both modules, starts them, and writes what happened to `demo/`:
 
 - `demo/1-mcp-server.txt`: 401 without a token, then the tools and the resource
-- `demo/2-conversations.txt`: a lookup, a refund within the rules, a refund refused
-- `demo/3-approval.txt`: a 380 EUR refund pauses, the agent restarts, a supervisor approves, the run resumes
+- `demo/2-conversation-approval.txt`: one conversation over several messages; a 380 EUR refund pauses, the agent restarts, a supervisor approves, the run resumes
+- `demo/3-conversations-rules.txt`: a customer who insists is refused twice, and a small refund goes through with nobody involved
 
-To start the two applications and try your own requests, use `./run-local.sh`.
+To start the two applications and try your own requests, use `./run-local.sh`, then open http://localhost:8080.
+The page shows the customer chat, the path each request took through the graph, and the supervisor's approval panel.
 
 ## One thing worth knowing
 
@@ -64,8 +68,6 @@ With Spring AI 2.1 and Spring AI Agent 0.8.0, MCP tool calls made by the model f
 the MCP tool callback copies the whole tool context into the request metadata, and the agent module keeps its run context there.
 `SupportAgentApplication` declares a `ToolContextToMcpMetaConverter.noOp()` bean to stop that.
 
-## Sources
+## Reference
 
-- "Building and Securing MCP Servers for Java Developers", Dan Vega, JavaOne 2026
-- "The New Spring AI Agent Module", Josh Long, Coffee + Software
 - https://github.com/spring-projects-experimental/spring-ai-agent

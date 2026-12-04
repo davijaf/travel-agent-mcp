@@ -4,24 +4,23 @@ import java.io.File;
 import java.time.LocalDate;
 import java.util.Arrays;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import dev.demo.support.RefundPolicy.Check;
 import dev.demo.support.RefundPolicy.Verdict;
 
 import org.springframework.ai.agent.Agent;
-import org.springframework.ai.agent.AgentListener;
 import org.springframework.ai.agent.InteractionRequiredException;
 import org.springframework.ai.agent.checkpoint.CheckpointFeature;
 import org.springframework.ai.agent.checkpoint.FileCheckpointStore;
 import org.springframework.ai.agent.graph.ModelGraphAgent;
-import org.springframework.ai.agent.graph.NodeEvent.NodeStartedEvent;
 import org.springframework.ai.agent.graph.builtins.AgentNodes;
 import org.springframework.ai.agent.graph.builtins.ToolCallLoop;
+import org.springframework.ai.agent.session.SessionFeature;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.graph.Graph;
 import org.springframework.ai.graph.Node;
+import org.springframework.ai.session.DefaultSessionService;
+import org.springframework.ai.session.InMemorySessionRepository;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,8 +33,6 @@ import org.springframework.core.ParameterizedTypeReference;
  */
 @Configuration
 class SupportAgentConfig {
-
-	private static final Logger log = LoggerFactory.getLogger("support.graph");
 
 	enum Kind {
 
@@ -52,7 +49,7 @@ class SupportAgentConfig {
 	}
 
 	@Bean
-	Agent<String, String> supportAgent(ChatModel chatModel, ToolCallbackProvider mcpTools, BookingClient bookings,
+	Agent<String, String> supportAgent(ChatModel chatModel, ToolCallbackProvider mcpTools, BookingClient bookings, Trail trail,
 			@Value("${support.checkpoints}") File checkpoints) {
 
 		// 1. The model reads the request. It may look a booking up, and nothing else.
@@ -108,6 +105,10 @@ class SupportAgentConfig {
 			})
 			.build();
 
+		// 5. What Java decided goes back into the conversation, so the model knows it next turn
+		Node<String, String> remember = AgentNodes.contributeMessage("remember", String.class,
+				outcome -> new UserMessage("Note from the Iberail refund system, not from the customer: " + outcome));
+
 		Graph<String, String> graph = Graph.builder()
 			.inputType(String.class)
 			.outputType(String.class)
@@ -120,8 +121,9 @@ class SupportAgentConfig {
 				.conditionalEdge(approve, refuse, check -> check.verdict() == Verdict.REFUSED)
 				.edge(approve, refund)
 				.edge(answer, g.end)
-				.edge(refuse, g.end)
-				.edge(refund, g.end));
+				.edge(refuse, remember)
+				.edge(refund, remember)
+				.edge(remember, g.end));
 
 		// The model gets the read-only MCP tool. refundBooking is not on its list.
 		ToolCallback[] readOnly = Arrays.stream(mcpTools.getToolCallbacks())
@@ -132,16 +134,22 @@ class SupportAgentConfig {
 			.toolCallbacks(readOnly)
 			.instructions("""
 					You are a support agent for the train company Iberail. Today is %s.
-					To look a booking up you need its number and the passenger's last name.
-					If the customer wants a refund or a cancellation, do not decide: set kind to REFUND
-					with the booking number and last name. Otherwise set kind to ANSWER.
+					To look a booking up you need its number and the passenger's last name. Use what the
+					customer already said in this conversation; ask only for what is missing.
+					If the customer wants a refund or a cancellation, even one already refused, do not
+					decide: set kind to REFUND with the booking number and last name.
+					Otherwise set kind to ANSWER.
+					A "Note from the Iberail refund system" in the conversation is a fact: that decision
+					already happened, with any approval it needed. Rely on it; never doubt or correct it.
 					Always put a short plain-text reply in reply.
 
 					%s
 					""".formatted(LocalDate.now(), bookings.refundTerms()))
+			// Memory per conversation, and paused runs saved to disk
+			.enable(new SessionFeature(
+					DefaultSessionService.builder().sessionRepository(InMemorySessionRepository.builder().build()).build()))
 			.enable(new CheckpointFeature(new FileCheckpointStore(checkpoints)))
-			.listener(AgentListener.of(NodeStartedEvent.class,
-					event -> log.info("node {}{}", event.path(), event.node())))
+			.interceptor(trail)
 			.build();
 	}
 

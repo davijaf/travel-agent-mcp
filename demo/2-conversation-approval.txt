@@ -1,0 +1,25 @@
+
+'r# Conversation A: one session, the agent remembers
+
+> Hi! I have a trip booked with you. Can you check it for me?
+  HTTP 200  DONE
+  I'd be happy to check your booking. Could you please provide your booking number
+  (for example, 103) and the last name of the passenger on the booking?
+
+> Sure: booking 103, last name Silva.
+  HTTP 200  DONE
+  Booking 103 for Mr./Ms. Silva is confirmed. The trip is from Porto to Paris on
+  2026-12-16, the price is 420 EUR, and nothing has been refunded so far.
+
+> Something came up. Please cancel it and refund me.
+  HTTP 202  WAITING_FOR_APPROVAL
+  Approve a refund of 380 EUR for booking 103 (Silva, Porto to Paris)?
+  graph: understand guardrail approve 
+
+$ kill support-agent && java -jar support-agent.jar      # the paused run is on disk
+  Started SupportAgentApplication in 1.775 seconds
+
+$ curl -X POST localhost:8080/support/silva/{run}/approval -d {"approved":true,"by":"Ana"}
+  HTTP 200  DONE
+  Booking 103 is cancelled. 380 EUR refunded, after the 40 EUR fee.
+  graph after the restart: approve refund remember 
