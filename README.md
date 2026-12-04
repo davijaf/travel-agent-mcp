@@ -9,6 +9,12 @@ Two Spring Boot applications:
 | `booking-mcp-server` | 8081 | The booking system, exposed as an MCP server over streamable HTTP |
 | `support-agent` | 8080 | A support agent built as a typed graph with the Spring AI Agent module |
 
+This is the second step of an earlier single-application version, where the booking tools, the memory and the
+refusal rule all lived inside the agent. Here the tools moved to an MCP server and the agent was rebuilt as a graph.
+
+Demo video (92 seconds, en-US captions):
+https://github.com/davijaf/travel-agent-mcp/releases/download/demo-v1/travel-agent-mcp-demo.mp4
+
 Built on Spring Boot 4.2, Spring AI 2.1, Spring AI Agent 0.8.0 (experimental) and Java 21.
 
 ## The idea
@@ -62,11 +68,34 @@ export ANTHROPIC_API_KEY=...     # from your environment or secret store
 To start the two applications and try your own requests, use `./run-local.sh`, then open http://localhost:8080.
 The page shows the customer chat, the path each request took through the graph, and the supervisor's approval panel.
 
-## One thing worth knowing
+## What was tested
 
-With Spring AI 2.1 and Spring AI Agent 0.8.0, MCP tool calls made by the model failed with a JSON serialization error:
+All four ran against the real model (`claude-haiku-5-5`); the transcripts are in `demo/`.
+
+| Scenario | What happened |
+| --- | --- |
+| A conversation over several messages | The agent asks for what is missing, looks the booking up and remembers it on later messages |
+| A 380 EUR refund | HTTP 202 and a paused run; the agent is restarted; a supervisor approves; the run resumes from the checkpoint and finishes |
+| A 49 EUR refund within the rules | Refunded with nobody involved |
+| A customer insisting on an exception one day before departure | Refused twice by `RefundPolicy`, not by the prompt |
+
+After the restart, only `approve`, `refund` and `remember` run. None of them calls the model, so resuming costs no model call.
+
+## Two things worth knowing
+
+**MCP tool calls failed to serialize.** With Spring AI 2.1 and Spring AI Agent 0.8.0, MCP tool calls made by the model failed with a JSON serialization error:
 the MCP tool callback copies the whole tool context into the request metadata, and the agent module keeps its run context there.
 `SupportAgentApplication` declares a `ToolContextToMcpMetaConverter.noOp()` bean to stop that.
+
+**The model distrusted a decision recorded as its own words.** When `remember` added the code's decision to the
+conversation as an assistant message, the model doubted it and, on the next message, tried to "correct" a refund that
+had really happened. Two changes fixed it: the decision is now recorded as a note from the refund system
+(`"Note from the Iberail refund system, not from the customer: ..."`), and the refunded amount is stored on the booking
+record (`refundedEur`), so a later lookup agrees with the note.
+
+## Status
+
+The Spring AI Agent module is experimental and only days old. This is a study, not something to put in production.
 
 ## Reference
 
