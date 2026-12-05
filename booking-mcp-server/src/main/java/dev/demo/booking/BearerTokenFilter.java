@@ -9,6 +9,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -19,6 +22,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 @Component
 class BearerTokenFilter extends OncePerRequestFilter {
+
+	private static final Log log = LogFactory.getLog("booking.mcp");
 
 	private final byte[] expected;
 
@@ -35,6 +40,12 @@ class BearerTokenFilter extends OncePerRequestFilter {
 			response.setHeader("WWW-Authenticate", "Bearer");
 			response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Missing or invalid bearer token");
 			return;
+		}
+		// MCP 2026-07-28: no session id; every POST names its method and target in headers,
+		// so a gateway can route, rate-limit or audit without reading the JSON body
+		if ("POST".equals(request.getMethod())) {
+			log.info("%s %s".formatted(request.getHeader("Mcp-Method"),
+					request.getHeader("Mcp-Name") != null ? request.getHeader("Mcp-Name") : ""));
 		}
 		chain.doFilter(request, response);
 	}

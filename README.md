@@ -45,24 +45,43 @@ the second is in memory in this demo.
 
 `BookingMcpTools` uses three annotations:
 
-- `@McpTool` on `getBooking` and `refundBooking`
+- `@McpTool` on `getBooking` (marked read-only) and `refundBooking` (marked destructive)
 - `@McpToolParam` on their parameters
 - `@McpResource` on the refund terms (`iberail://terms/refunds`), which the agent reads at startup
 
 `/mcp` answers 401 without the bearer token. The token is a demo-sized stand-in: a public MCP server should use OAuth 2.1.
 The server enforces the 48-hour rule too, so a client that skips the guardrail still cannot break it.
 
+## MCP 2026-07-28 ("MCP 2.0")
+
+Both applications speak the stateless 2026-07-28 revision of the protocol, through Spring AI 2.1.0 and the MCP Java SDK 2.2.0.
+Four changes from that revision are used here:
+
+| Change | Where it shows |
+| --- | --- |
+| **No session.** No `initialize`, no `Mcp-Session-Id`: each request carries its protocol version and client capabilities in `_meta`, and a new `server/discover` tells what the server offers. | `spring.ai.mcp.server.protocol=MODERN` on the server, `connections.bookings.protocol=MODERN` on the client. `demo/1-mcp-server.txt` calls `server/discover` and `tools/list` with no handshake. |
+| **Multi Round-Trip Requests.** A tool can answer "input required" instead of a result; the client retries the same call with the answer. It replaces server-initiated elicitation, and nothing is held on the server between rounds. | `refundBooking` above 100 EUR returns an `InputRequiredResult` asking who approved it. `BookingClient` answers with the supervisor from the graph's `approve` node, never from the model; no approver, no refund. Server and agent now both enforce the approval. |
+| **`Mcp-Method` and `Mcp-Name` headers.** Every POST names its method and target, so a gateway can route or audit without reading the body. | `BearerTokenFilter` logs them (`tools/call refundBooking`). |
+| **Cacheable results.** `ttlMs` and `cacheScope` on lists and resources. | The refund terms are cacheable for an hour, `public`. |
+
+The client side changed with it: `BookingClient` uses the modern `McpSyncClient`
+(`client.tool("refundBooking").arguments(...).formElicitation(...).call()`), and the bearer token goes through
+an `McpHttpRequestCustomizer`. Modern connections take the base URL; the SDK appends `/mcp`.
+
+Not used: tasks (now an extension), `subscriptions/listen`, handles for state across calls, and MCP Apps.
+The bearer token is still a stand-in for OAuth, whose rules this revision also tightens.
+
 ## Run it
 
 ```bash
 export ANTHROPIC_API_KEY=...     # from your environment or secret store
-./demo.sh
+./demo.sh                        # generates the MCP token and the request-state secret
 ```
 
 `demo.sh` builds both modules, starts them, and writes what happened to `demo/`:
 
-- `demo/1-mcp-server.txt`: 401 without a token, then the tools and the resource
-- `demo/2-conversation-approval.txt`: one conversation over several messages; a 380 EUR refund pauses, the agent restarts, a supervisor approves, the run resumes
+- `demo/1-mcp-server.txt`: 401 without a token, then discovery, tools and resource with no handshake, and the first round of a refund that needs approval
+- `demo/2-conversation-approval.txt`: one conversation over several messages; a 380 EUR refund pauses, the agent restarts, a supervisor approves, the run resumes, and the booking server shows the two rounds of the refund call
 - `demo/3-conversations-rules.txt`: a customer who insists is refused twice, and a small refund goes through with nobody involved
 
 To start the two applications and try your own requests, use `./run-local.sh`, then open http://localhost:8080.

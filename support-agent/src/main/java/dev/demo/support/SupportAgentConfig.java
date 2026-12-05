@@ -89,7 +89,7 @@ class SupportAgentConfig {
 									check.booking().to()),
 							ctx.getRunId(), ctx.getPath() + "approve");
 				}
-				return approval.approved() ? check
+				return approval.approved() ? check.approvedBy(approval.by())
 						: new Check(Verdict.REFUSED, "declined by " + approval.by(), check.booking(), 0);
 			})
 			.build();
@@ -99,7 +99,7 @@ class SupportAgentConfig {
 			.inputType(Check.class)
 			.outputType(String.class)
 			.action((check, ctx) -> {
-				bookings.refund(check.booking().number(), check.booking().lastName());
+				bookings.refund(check.booking().number(), check.booking().lastName(), check.approvedBy());
 				return "Booking %s is cancelled. %d EUR refunded, after the %d EUR fee."
 					.formatted(check.booking().number(), check.refundEur(), RefundPolicy.FEE_EUR);
 			})

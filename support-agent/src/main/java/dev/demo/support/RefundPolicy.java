@@ -18,7 +18,16 @@ final class RefundPolicy {
 
 	}
 
-	record Check(Verdict verdict, String reason, Booking booking, int refundEur) {
+	record Check(Verdict verdict, String reason, Booking booking, int refundEur, String approvedBy) {
+
+		Check(Verdict verdict, String reason, Booking booking, int refundEur) {
+			this(verdict, reason, booking, refundEur, null);
+		}
+
+		Check approvedBy(String supervisor) {
+			return new Check(verdict, reason, booking, refundEur, supervisor);
+		}
+
 	}
 
 	static Check check(Booking booking, LocalDate today) {

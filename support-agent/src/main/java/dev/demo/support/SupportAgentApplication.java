@@ -1,6 +1,6 @@
 package dev.demo.support;
 
-import io.modelcontextprotocol.client.transport.customizer.McpSyncHttpClientRequestCustomizer;
+import io.modelcontextprotocol.modern.client.transport.McpHttpRequestCustomizer;
 
 import org.springframework.ai.mcp.ToolContextToMcpMetaConverter;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,8 +17,9 @@ public class SupportAgentApplication {
 
 	// Every request to the MCP server carries the bearer token
 	@Bean
-	McpSyncHttpClientRequestCustomizer bearerToken(@Value("${booking.mcp.token}") String token) {
-		return (request, method, uri, body, context) -> request.header("Authorization", "Bearer " + token);
+	McpHttpRequestCustomizer bearerToken(@Value("${booking.mcp.token}") String token) {
+		return McpHttpRequestCustomizer.fromSync(
+				(request, headers, context) -> headers.set("Authorization", "Bearer " + token));
 	}
 
 	// The agent run context is local state: do not ship it to the MCP server as request metadata

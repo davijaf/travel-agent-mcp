@@ -36,7 +36,7 @@ public class BookingService {
 		return booking;
 	}
 
-	public Refund refund(String number, String lastName) {
+	public Refund refund(String number, String lastName, String approvedBy) {
 		Booking booking = find(number, lastName);
 		if (!booking.status().equals("CONFIRMED")) {
 			throw new IllegalStateException("Booking " + number + " is already " + booking.status());
@@ -48,10 +48,10 @@ public class BookingService {
 		}
 		int refunded = booking.priceEur() - CANCELLATION_FEE_EUR;
 		bookings.put(number, booking.refunded(refunded));
-		return new Refund(number, refunded, CANCELLATION_FEE_EUR, "REFUNDED");
+		return new Refund(number, refunded, CANCELLATION_FEE_EUR, "REFUNDED", approvedBy);
 	}
 
-	public record Refund(String bookingNumber, int refundedEur, int feeEur, String status) {
+	public record Refund(String bookingNumber, int refundedEur, int feeEur, String status, String approvedBy) {
 	}
 
 }

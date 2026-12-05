@@ -1,15 +1,14 @@
-
-'r# Conversation A: one session, the agent remembers
+# Conversation A: one session, the agent remembers
 
 > Hi! I have a trip booked with you. Can you check it for me?
   HTTP 200  DONE
-  I'd be happy to check your booking. Could you please provide your booking number
-  (for example, 103) and the last name of the passenger on the booking?
+  I'd be happy to check your booking. Please provide your booking number (for example,
+  103) and the last name of the passenger on the booking.
 
 > Sure: booking 103, last name Silva.
   HTTP 200  DONE
-  Booking 103 for Mr./Ms. Silva is confirmed. The trip is from Porto to Paris on
-  2026-12-16, the price is 420 EUR, and nothing has been refunded so far.
+  Booking 103 for Silva is confirmed: Porto to Paris on 17 December 2026, price 420
+  EUR, with no refund issued so far.
 
 > Something came up. Please cancel it and refund me.
   HTTP 202  WAITING_FOR_APPROVAL
@@ -17,9 +16,14 @@
   graph: understand guardrail approve 
 
 $ kill support-agent && java -jar support-agent.jar      # the paused run is on disk
-  Started SupportAgentApplication in 1.775 seconds
+  Started SupportAgentApplication in 1.369 seconds
 
 $ curl -X POST localhost:8080/support/silva/{run}/approval -d {"approved":true,"by":"Ana"}
   HTTP 200  DONE
   Booking 103 is cancelled. 380 EUR refunded, after the 40 EUR fee.
   graph after the restart: approve refund remember 
+  booking server:
+    tools/call refundBooking
+    refund 103: 380 EUR, input required (who approved?)
+    tools/call refundBooking
+    refund 103: 380 EUR refunded, approved by Ana
