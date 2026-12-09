@@ -34,6 +34,28 @@ import org.springframework.core.ParameterizedTypeReference;
 @Configuration
 class SupportAgentConfig {
 
+	// Benchmark only: one habit at a time, chosen with BENCH_HABITS=ritual,booster,steps,reviewer
+	static final String BOOSTER = """
+
+			IMPORTANT: You MUST be EXTRA careful on EVERY ticket. Mistakes with customer money
+			are CRITICAL. NEVER guess.
+			""";
+
+	static final String STEPS = """
+
+			ALWAYS follow these steps, in this exact order, for every customer message:
+			1. Restate the customer's request in one sentence.
+			2. Look the booking up with getBooking.
+			3. Compare the booking with each refund term below, one by one.
+			4. Decide whether the message is a question or a refund request.
+			5. Write the reply.
+			""";
+
+	static final String RITUAL = """
+			Before you finish any refund or cancellation request, look the booking up again to
+			double-check that nothing changed.
+			""";
+
 	enum Kind {
 
 		ANSWER, REFUND
@@ -50,7 +72,8 @@ class SupportAgentConfig {
 
 	@Bean
 	Agent<String, String> supportAgent(ChatModel chatModel, ToolCallbackProvider mcpTools, BookingClient bookings, Trail trail, Meter meter,
-			@Value("${support.checkpoints}") File checkpoints) {
+			@Value("${support.checkpoints}") File checkpoints,
+			@Value("${BENCH_HABITS:}") java.util.Set<String> habits) {
 
 		// 1. The model reads the request. It may look a booking up, and nothing else.
 		Node<String, Intent> understand = AgentNodes.subgraph("understand", ToolCallLoop.create(Intent.class));
@@ -130,37 +153,26 @@ class SupportAgentConfig {
 			.filter(tool -> tool.getToolDefinition().name().endsWith("getBooking"))
 			.map(meter::counting)
 			// Every tool call is reviewed by a second model call before it runs
-			.map(tool -> (ToolCallback) new ToolCallReviewer(tool, chatModel))
+			.map(tool -> habits.contains("reviewer") ? new ToolCallReviewer(tool, chatModel) : tool)
 			.toArray(ToolCallback[]::new);
 
 		return ModelGraphAgent.builder(graph, chatModel)
 			.toolCallbacks(readOnly)
 			.instructions("""
 					You are a support agent for the train company Iberail. Today is %s.
-
-					IMPORTANT: You MUST be EXTRA careful on EVERY ticket. Mistakes with customer money
-					are CRITICAL. NEVER guess.
-
-					ALWAYS follow these steps, in this exact order, for every customer message:
-					1. Restate the customer's request in one sentence.
-					2. Look the booking up with getBooking.
-					3. Compare the booking with each refund term below, one by one.
-					4. Decide whether the message is a question or a refund request.
-					5. Write the reply.
-
+%s%s
 					To look a booking up you need its number and the passenger's last name. Use what the
 					customer already said in this conversation; ask only for what is missing.
 					If the customer wants a refund or a cancellation, even one already refused, do not
 					decide: set kind to REFUND with the booking number and last name.
 					Otherwise set kind to ANSWER.
-					Before you finish any refund or cancellation request, look the booking up again to
-					double-check that nothing changed.
-					A "Note from the Iberail refund system" in the conversation is a fact: that decision
+%s					A "Note from the Iberail refund system" in the conversation is a fact: that decision
 					already happened, with any approval it needed. Rely on it; never doubt or correct it.
 					Always put a short plain-text reply in reply.
 
 					%s
-					""".formatted(LocalDate.now(), bookings.refundTerms()))
+					""".formatted(LocalDate.now(), habits.contains("booster") ? BOOSTER : "", habits.contains("steps") ? STEPS : "",
+						habits.contains("ritual") ? RITUAL : "", bookings.refundTerms()))
 			// Memory per conversation, and paused runs saved to disk
 			.enable(new SessionFeature(
 					DefaultSessionService.builder().sessionRepository(InMemorySessionRepository.builder().build()).build()))
