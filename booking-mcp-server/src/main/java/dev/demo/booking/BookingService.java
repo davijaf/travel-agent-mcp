@@ -22,6 +22,15 @@ public class BookingService {
 		add(new Booking("101", "Santos", "Lisbon", "Porto", today.plusDays(1), 45, "CONFIRMED", 0));
 		add(new Booking("102", "Costa", "Porto", "Madrid", today.plusDays(9), 89, "CONFIRMED", 0));
 		add(new Booking("103", "Silva", "Porto", "Paris", today.plusDays(12), 420, "CONFIRMED", 0));
+		// Benchmark bookings: enough cases for 12 tickets, each refunded at most once per run
+		add(new Booking("104", "Pereira", "Lisbon", "Seville", today.plusDays(20), 130, "CONFIRMED", 0));
+		add(new Booking("105", "Almeida", "Porto", "Vigo", today.plusDays(5), 60, "CONFIRMED", 0));
+		add(new Booking("106", "Ferreira", "Faro", "Lisbon", today, 75, "CONFIRMED", 0));
+		add(new Booking("107", "Gomes", "Lisbon", "Barcelona", today.plusDays(30), 300, "CONFIRMED", 0));
+		add(new Booking("108", "Rocha", "Braga", "Madrid", today.plusDays(3), 140, "CONFIRMED", 0));
+		add(new Booking("109", "Martins", "Coimbra", "Porto", today.plusDays(15), 55, "REFUNDED", 15));
+		add(new Booking("110", "Lima", "Lisbon", "Madrid", today.plusDays(7), 95, "CONFIRMED", 0));
+		add(new Booking("111", "Nunes", "Porto", "Lisbon", today.plusDays(10), 80, "CONFIRMED", 0));
 	}
 
 	private void add(Booking booking) {

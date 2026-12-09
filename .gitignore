@@ -25,3 +25,5 @@ application-secret*.properties
 .vscode/
 .DS_Store
 .openidea/
+bench/jars/
+bench/logs/

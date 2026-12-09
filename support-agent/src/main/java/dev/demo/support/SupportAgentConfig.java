@@ -49,7 +49,7 @@ class SupportAgentConfig {
 	}
 
 	@Bean
-	Agent<String, String> supportAgent(ChatModel chatModel, ToolCallbackProvider mcpTools, BookingClient bookings, Trail trail,
+	Agent<String, String> supportAgent(ChatModel chatModel, ToolCallbackProvider mcpTools, BookingClient bookings, Trail trail, Meter meter,
 			@Value("${support.checkpoints}") File checkpoints) {
 
 		// 1. The model reads the request. It may look a booking up, and nothing else.
@@ -128,6 +128,7 @@ class SupportAgentConfig {
 		// The model gets the read-only MCP tool. refundBooking is not on its list.
 		ToolCallback[] readOnly = Arrays.stream(mcpTools.getToolCallbacks())
 			.filter(tool -> tool.getToolDefinition().name().endsWith("getBooking"))
+			.map(meter::counting)
 			.toArray(ToolCallback[]::new);
 
 		return ModelGraphAgent.builder(graph, chatModel)
