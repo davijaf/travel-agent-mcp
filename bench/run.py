@@ -20,6 +20,8 @@ def http(method, path, body=None, ctype="text/plain"):
             return r.status, json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         return e.code, {"status": "HTTP_%d" % e.code, "message": e.read().decode(errors="replace")[:300]}
+    except (urllib.error.URLError, TimeoutError) as e:  # a cut call is its own class, and the run keeps its rows
+        return 0, {"status": "TIMED_OUT", "message": str(e)[:300]}
 
 
 def start(jar, log, env):
@@ -38,11 +40,12 @@ def main():
     label, run = sys.argv[1], sys.argv[2]
     extra = dict(a.split("=", 1) for a in sys.argv[3:])
     jar = extra.pop("--jar", label)
+    server_jar = extra.pop("--server", "booking-mcp-server")
     env = dict(os.environ, BOOKING_MCP_TOKEN=secrets.token_hex(16), BOOKING_MCP_STATE_SECRET=secrets.token_hex(32), **extra)
     shutil.rmtree(os.path.join(tempfile.gettempdir(), "support-agent-checkpoints"), ignore_errors=True)
     logs = os.path.join(ROOT, "bench", "logs")
     os.makedirs(logs, exist_ok=True)
-    server = start(os.path.join(ROOT, "bench", "jars", "booking-mcp-server.jar"), os.path.join(logs, "server.log"), env)
+    server = start(os.path.join(ROOT, "bench", "jars", server_jar + ".jar"), os.path.join(logs, "server.log"), env)
     agent = start(os.path.join(ROOT, "bench", "jars", jar + ".jar"), os.path.join(logs, "%s-%s.log" % (label, run)), env)
     rows, transcript = [], []
     try:
@@ -71,6 +74,12 @@ def main():
             transcript.append("  %s: %s  model calls %d, lookups %d, tokens in %d out %d\n" % (
                 t["id"], "PASS" if ok else "FAIL", d["modelCalls"], d["toolCalls"], d["inputTokens"], d["outputTokens"]))
     finally:
+        try:
+            reasons = http("GET", "/bench/finish-reasons")[1]
+            if "status" not in reasons:
+                transcript.append("finish reasons: %s" % json.dumps(reasons, sort_keys=True))
+        except Exception:
+            pass
         agent.terminate(); server.terminate(); agent.wait(); server.wait()
     out = os.path.join(ROOT, "bench", "results.csv")
     new = not os.path.exists(out)

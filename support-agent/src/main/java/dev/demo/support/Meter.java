@@ -1,6 +1,7 @@
 package dev.demo.support;
 
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -37,6 +38,14 @@ class Meter {
 
 	private final AtomicLong toolCalls = new AtomicLong();
 
+	/** How each model call ended: a cut-off, refused or empty reply is its own class. */
+	private final Map<String, AtomicLong> finishReasons = new ConcurrentHashMap<>();
+
+	@GetMapping("/bench/finish-reasons")
+	Map<String, AtomicLong> finishReasons() {
+		return finishReasons;
+	}
+
 	@GetMapping("/bench/usage")
 	Map<String, Long> usage() {
 		return Map.of("modelCalls", modelCalls.get(), "inputTokens", inputTokens.get(), "outputTokens",
@@ -45,6 +54,9 @@ class Meter {
 
 	private void record(ChatResponse response) {
 		modelCalls.incrementAndGet();
+		String reason = response != null && response.getResult() != null
+				? response.getResult().getMetadata().getFinishReason() : null;
+		finishReasons.computeIfAbsent(reason != null ? reason : "none", r -> new AtomicLong()).incrementAndGet();
 		Usage usage = response != null && response.getMetadata() != null ? response.getMetadata().getUsage() : null;
 		if (usage != null) {
 			inputTokens.addAndGet(usage.getPromptTokens() != null ? usage.getPromptTokens() : 0);

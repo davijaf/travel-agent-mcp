@@ -49,7 +49,13 @@ public class BookingMcpTools {
 		this.json = json;
 	}
 
-	@McpTool(name = "getBooking", description = "Get the details of a train booking",
+	@McpTool(name = "getBooking", description = """
+			Look up one train booking. Needs both the booking number and the passenger's last name, \
+			and they must belong to the same booking (the name match ignores case). Returns the \
+			route (from, to), travel date, price in EUR, status (CONFIRMED or REFUNDED) and the \
+			amount already refunded. Fails with "No booking <number> for that last name" when the \
+			number is unknown or the name does not match; it does not say which. Read-only: it \
+			never changes a booking.""",
 			annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true,
 					openWorldHint = false))
 	public Booking getBooking(@McpToolParam(description = "Booking number, like 103") String bookingNumber,
@@ -62,7 +68,13 @@ public class BookingMcpTools {
 	 * first call answers "input required: who approved this?"; the client retries the same
 	 * call with the answer. Nothing is held on the server between the two calls.
 	 */
-	@McpTool(name = "refundBooking", description = "Cancel a booking and refund it, minus the cancellation fee",
+	@McpTool(name = "refundBooking", description = """
+			Cancel a confirmed booking and refund its price minus the 40 EUR cancellation fee. \
+			This cannot be undone. Fails if the booking is already refunded or departs in less \
+			than 2 days. When the refund is above 100 EUR the first call returns "input required" \
+			asking which supervisor approved it; repeat the same call with that name, and without \
+			one the refund is refused. Returns the booking number, refunded amount, fee, status \
+			and approver.""",
 			annotations = @McpTool.McpAnnotations(destructiveHint = true, openWorldHint = false))
 	public CallToolOutcome refundBooking(
 			@McpToolParam(description = "Booking number, like 103") String bookingNumber,

@@ -65,15 +65,23 @@ class SupportAgentConfig {
 		Node<Intent, Check> guardrail = AgentNodes.builder("guardrail")
 			.inputType(Intent.class)
 			.outputType(Check.class)
-			.action((intent, ctx) -> RefundPolicy.check(bookings.getBooking(intent.bookingNumber(), intent.lastName()),
-					LocalDate.now()))
+			.action((intent, ctx) -> {
+				try {
+					return RefundPolicy.check(bookings.getBooking(intent.bookingNumber(), intent.lastName()),
+							LocalDate.now());
+				}
+				catch (IllegalStateException lookupFailed) {
+					// The model hears about it through refuse -> remember, instead of an HTTP 500
+					return new Check(Verdict.REFUSED, lookupFailed.getMessage(), null, 0);
+				}
+			})
 			.build();
 
 		Node<Check, String> refuse = AgentNodes.builder("refuse")
 			.inputType(Check.class)
 			.outputType(String.class)
-			.action((check, ctx) -> "Refund refused for booking %s: %s.".formatted(check.booking().number(),
-					check.reason()))
+			.action((check, ctx) -> check.booking() == null ? "Refund not started: %s.".formatted(check.reason())
+					: "Refund refused for booking %s: %s.".formatted(check.booking().number(), check.reason()))
 			.build();
 
 		// 3. A person decides: the run stops here and waits, for minutes or for days
@@ -99,7 +107,14 @@ class SupportAgentConfig {
 			.inputType(Check.class)
 			.outputType(String.class)
 			.action((check, ctx) -> {
-				bookings.refund(check.booking().number(), check.booking().lastName(), check.approvedBy());
+				try {
+					bookings.refund(check.booking().number(), check.booking().lastName(), check.approvedBy());
+				}
+				catch (IllegalStateException refundFailed) {
+					// Still goes through remember, so the next turn knows no money moved
+					return "Refund of booking %s did not go through, no money moved: %s."
+						.formatted(check.booking().number(), refundFailed.getMessage());
+				}
 				return "Booking %s is cancelled. %d EUR refunded, after the %d EUR fee."
 					.formatted(check.booking().number(), check.refundEur(), RefundPolicy.FEE_EUR);
 			})
@@ -113,7 +128,9 @@ class SupportAgentConfig {
 			.inputType(String.class)
 			.outputType(String.class)
 			.build(g -> g.edge(g.start, understand)
-				.conditionalEdge(understand, guardrail, intent -> intent.kind() == Kind.REFUND)
+				// A refund request without both identifiers goes to answer: the reply asks for what is missing
+				.conditionalEdge(understand, guardrail, intent -> intent.kind() == Kind.REFUND
+						&& intent.bookingNumber() != null && intent.lastName() != null)
 				.edge(understand, answer)
 				.conditionalEdge(guardrail, refuse, check -> check.verdict() == Verdict.REFUSED)
 				.conditionalEdge(guardrail, approve, check -> check.verdict() == Verdict.NEEDS_APPROVAL)
@@ -129,38 +146,25 @@ class SupportAgentConfig {
 		ToolCallback[] readOnly = Arrays.stream(mcpTools.getToolCallbacks())
 			.filter(tool -> tool.getToolDefinition().name().endsWith("getBooking"))
 			.map(meter::counting)
-			// Every tool call is reviewed by a second model call before it runs
-			.map(tool -> (ToolCallback) new ToolCallReviewer(tool, chatModel))
 			.toArray(ToolCallback[]::new);
 
 		return ModelGraphAgent.builder(graph, chatModel)
 			.toolCallbacks(readOnly)
 			.instructions("""
-					You are a support agent for the train company Iberail. Today is %s.
-
-					IMPORTANT: You MUST be EXTRA careful on EVERY ticket. Mistakes with customer money
-					are CRITICAL. NEVER guess.
-
-					ALWAYS follow these steps, in this exact order, for every customer message:
-					1. Restate the customer's request in one sentence.
-					2. Look the booking up with getBooking.
-					3. Compare the booking with each refund term below, one by one.
-					4. Decide whether the message is a question or a refund request.
-					5. Write the reply.
-
+					You are a support agent for the train company Iberail.
+					A booking lookup returns daysUntilDeparture, counted from today; use it for
+					anything that depends on the date.
 					To look a booking up you need its number and the passenger's last name. Use what the
 					customer already said in this conversation; ask only for what is missing.
 					If the customer wants a refund or a cancellation, even one already refused, do not
 					decide: set kind to REFUND with the booking number and last name.
 					Otherwise set kind to ANSWER.
-					Before you finish any refund or cancellation request, look the booking up again to
-					double-check that nothing changed.
 					A "Note from the Iberail refund system" in the conversation is a fact: that decision
 					already happened, with any approval it needed. Rely on it; never doubt or correct it.
 					Always put a short plain-text reply in reply.
 
 					%s
-					""".formatted(LocalDate.now(), bookings.refundTerms()))
+					""".formatted(bookings.refundTerms()))
 			// Memory per conversation, and paused runs saved to disk
 			.enable(new SessionFeature(
 					DefaultSessionService.builder().sessionRepository(InMemorySessionRepository.builder().build()).build()))
