@@ -1,0 +1,7 @@
+label,run,ticket,ok,model_calls,lookups,input_tokens,output_tokens,seconds
+controle,extra,E01,0,2,0,2137,557,4.04
+controle,extra,E02,0,1,0,1069,178,1.57
+controle,extra,E03,0,2,1,2811,747,4.38
+depois,extra,E01,1,2,0,2717,545,4.34
+depois,extra,E02,1,1,0,1227,191,1.81
+depois,extra,E03,0,3,2,4912,646,5.24

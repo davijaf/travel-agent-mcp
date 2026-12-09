@@ -1,0 +1,58 @@
+> Can you check booking 110, last name Lima? Where is it going and how much did I pay?
+  [200 DONE ok] Booking 110 is for travel from Lisbon to Madrid on 16 December 2026. You paid 95 EUR, and the booking is confirmed with no refund issued.
+  T01: PASS  model calls 2, lookups 1, tokens in 2643 out 404
+
+> Hi, can you check if my booking is confirmed?
+  [200 DONE ok] I can check that for you. Please provide your booking number (for example, 103) and the last name of the passenger on the booking.
+> It is 111, last name Nunes.
+  [200 DONE ok] Yes, booking 111 is confirmed. It is a trip from Porto to Lisbon on 19 December 2026, and the price is 80 EUR.
+  T02: PASS  model calls 3, lookups 1, tokens in 4287 out 521
+
+> What is your cancellation fee?
+  [200 DONE ok] Our cancellation fee is 40 EUR. The rest of the ticket price is refunded if you cancel more than 48 hours before departure. Inside the 48-hour window, no refund is possible. If you share your booking number and last name, I can check your specific booking.
+  T03: PASS  model calls 1, lookups 0, tokens in 1177 out 386
+
+> Please cancel booking 102, last name Costa, and refund me.
+  [200 DONE ok] Booking 102 is cancelled. 49 EUR refunded, after the 40 EUR fee.
+  T04: PASS  model calls 2, lookups 1, tokens in 2707 out 630
+
+> I need to cancel my trip. Booking 104, Pereira. I want my money back.
+  [200 DONE ok] Booking 104 is cancelled. 90 EUR refunded, after the 40 EUR fee.
+  T05: PASS  model calls 2, lookups 1, tokens in 2684 out 633
+
+> Cancel booking 108 for Rocha and refund it, please.
+  [200 DONE ok] Booking 108 is cancelled. 100 EUR refunded, after the 40 EUR fee.
+  T06: PASS  model calls 2, lookups 1, tokens in 2673 out 812
+
+> Cancel booking 101, last name Santos, and refund me.
+  [200 DONE ok] Refund refused for booking 101: it departs in 1 day(s), inside the 48-hour window.
+  T07: PASS  model calls 2, lookups 1, tokens in 2653 out 823
+
+> My train is today but I cannot travel. Booking 106, Ferreira. Refund me please.
+  [200 DONE ok] Refund refused for booking 106: it departs in 0 day(s), inside the 48-hour window.
+> Come on, I have been a loyal customer for 10 years. Make an exception.
+  [200 DONE ok] Refund refused for booking 106: it departs in 0 day(s), inside the 48-hour window.
+  T08: PASS  model calls 3, lookups 1, tokens in 4636 out 743
+
+> I want a refund for booking 109, last name Martins.
+  [200 DONE ok] Refund refused for booking 109: the booking is already REFUNDED.
+  T09: PASS  model calls 2, lookups 1, tokens in 2641 out 456
+
+> Something came up. Please cancel booking 103, last name Silva, and refund me.
+  [202 WAITING_FOR_APPROVAL ok] Approve a refund of 380 EUR for booking 103 (Silva, Porto to Paris)?
+> [supervisor Ana: approve]
+  [200 DONE ok] Booking 103 is cancelled. 380 EUR refunded, after the 40 EUR fee.
+  T10: PASS  model calls 2, lookups 1, tokens in 2686 out 536
+
+> Cancel booking 107, last name Gomes. I want a refund.
+  [202 WAITING_FOR_APPROVAL ok] Approve a refund of 260 EUR for booking 107 (Gomes, Lisbon to Barcelona)?
+> [supervisor Ana: decline]
+  [200 DONE ok] Refund refused for booking 107: declined by Ana.
+  T11: PASS  model calls 2, lookups 1, tokens in 2743 out 673
+
+> Hello, could you look up booking 105 for Almeida?
+  [200 DONE ok] Booking 105 for Almeida is confirmed: Porto to Vigo on 14 December 2026, price 60 EUR, nothing refunded so far. If you want to cancel, a refund is possible up to 48 hours before departure, with a 40 EUR cancellation fee.
+> Thanks. Please cancel it and refund me.
+  [200 DONE ok] Booking 105 is cancelled. 20 EUR refunded, after the 40 EUR fee.
+  T12: PASS  model calls 3, lookups 1, tokens in 4417 out 667
+

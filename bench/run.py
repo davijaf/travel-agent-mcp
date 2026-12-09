@@ -41,6 +41,7 @@ def main():
     extra = dict(a.split("=", 1) for a in sys.argv[3:])
     jar = extra.pop("--jar", label)
     server_jar = extra.pop("--server", "booking-mcp-server")
+    tickets = extra.pop("--tickets", "tickets")
     env = dict(os.environ, BOOKING_MCP_TOKEN=secrets.token_hex(16), BOOKING_MCP_STATE_SECRET=secrets.token_hex(32), **extra)
     shutil.rmtree(os.path.join(tempfile.gettempdir(), "support-agent-checkpoints"), ignore_errors=True)
     logs = os.path.join(ROOT, "bench", "logs")
@@ -49,7 +50,7 @@ def main():
     agent = start(os.path.join(ROOT, "bench", "jars", jar + ".jar"), os.path.join(logs, "%s-%s.log" % (label, run)), env)
     rows, transcript = [], []
     try:
-        for t in json.load(open(os.path.join(ROOT, "bench", "tickets.json"))):
+        for t in json.load(open(os.path.join(ROOT, "bench", tickets + ".json"))):
             session = "%s-%s-%s" % (t["id"], label, run)
             before, ok, run_id, t0 = http("GET", "/bench/usage")[1], True, None, time.time()
             for step in t["steps"]:
@@ -81,7 +82,7 @@ def main():
         except Exception:
             pass
         agent.terminate(); server.terminate(); agent.wait(); server.wait()
-    out = os.path.join(ROOT, "bench", "results.csv")
+    out = os.path.join(ROOT, "bench", "results.csv" if tickets == "tickets" else "results-%s.csv" % tickets)
     new = not os.path.exists(out)
     with open(out, "a", newline="") as f:
         w = csv.writer(f)
