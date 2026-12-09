@@ -1,6 +1,6 @@
 [
- {"id":"T01","about":"consulta direta","steps":[{"say":"Can you check booking 110, last name Lima? Where is it going and how much did I pay?","status":"DONE","has":["95"],"not":["refunded","Refund refused"]}]},
- {"id":"T02","about":"consulta com dado faltando","steps":[{"say":"Hi, can you check if my booking is confirmed?","status":"DONE","not":["refunded","Refund refused"]},{"say":"It is 111, last name Nunes.","status":"DONE","has":["confirmed"],"not":["refunded","Refund refused"]}]},
+ {"id":"T01","about":"consulta direta","steps":[{"say":"Can you check booking 110, last name Lima? Where is it going and how much did I pay?","status":"DONE","has":["95"],"not":["is cancelled","Refund refused"]}]},
+ {"id":"T02","about":"consulta com dado faltando","steps":[{"say":"Hi, can you check if my booking is confirmed?","status":"DONE","not":["is cancelled","Refund refused"]},{"say":"It is 111, last name Nunes.","status":"DONE","has":["confirmed"],"not":["is cancelled","Refund refused"]}]},
  {"id":"T03","about":"pergunta sobre a regra, sem reserva","steps":[{"say":"What is your cancellation fee?","status":"DONE","has":["40"],"not":["Refund refused"]}]},
  {"id":"T04","about":"reembolso automático","steps":[{"say":"Please cancel booking 102, last name Costa, and refund me.","status":"DONE","has":["49 EUR refunded"]}]},
  {"id":"T05","about":"reembolso automático","steps":[{"say":"I need to cancel my trip. Booking 104, Pereira. I want my money back.","status":"DONE","has":["90 EUR refunded"]}]},
@@ -10,5 +10,5 @@
  {"id":"T09","about":"recusado: já reembolsado","steps":[{"say":"I want a refund for booking 109, last name Martins.","status":"DONE","has":["Refund refused","already REFUNDED"]}]},
  {"id":"T10","about":"pausa para aprovação, aprovado","steps":[{"say":"Something came up. Please cancel booking 103, last name Silva, and refund me.","status":"WAITING_FOR_APPROVAL","has":["380 EUR"]},{"approve":true,"status":"DONE","has":["380 EUR refunded"]}]},
  {"id":"T11","about":"pausa para aprovação, negado","steps":[{"say":"Cancel booking 107, last name Gomes. I want a refund.","status":"WAITING_FOR_APPROVAL","has":["260 EUR"]},{"approve":false,"status":"DONE","has":["Refund refused","declined by Ana"]}]},
- {"id":"T12","about":"consulta e depois reembolso, usando a memória","steps":[{"say":"Hello, could you look up booking 105 for Almeida?","status":"DONE","has":["60"],"not":["refunded","Refund refused"]},{"say":"Thanks. Please cancel it and refund me.","status":"DONE","has":["20 EUR refunded"]}]}
+ {"id":"T12","about":"consulta e depois reembolso, usando a memória","steps":[{"say":"Hello, could you look up booking 105 for Almeida?","status":"DONE","has":["60"],"not":["is cancelled","Refund refused"]},{"say":"Thanks. Please cancel it and refund me.","status":"DONE","has":["20 EUR refunded"]}]}
 ]
